@@ -1,6 +1,6 @@
 # Until Then – Rhythm Bots
 
-![tests](https://github.com/WolfofAstora/until-then-rhythm-bots/actions/workflows/test.yml/badge.svg)
+![tests](https://github.com/therealestbenji/until-then-rhythm-bots/actions/workflows/test.yml/badge.svg)
 
 Two computer-vision bots that play the rhythm minigames in the game **Until Then** with a perfect score. I wrote them to get the 100 % achievement completion. They read the screen in real time, work out the game's timing and send key presses accurate to the millisecond through a virtual input device.
 
