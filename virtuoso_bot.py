@@ -1,10 +1,10 @@
 """
-Until Then – Virtuoso-Bot (Audition Day / Klavier-Minispiel) – LINUX-Version
-============================================================================
-Für Arch, in einer X11-Session (z. B. Openbox).
+Until Then – Virtuoso bot (Audition Day / piano minigame) – Linux version
+=========================================================================
+For Arch, in an X11 session (e.g. Openbox).
 
-Einmalige Einrichtung
----------------------
+One-time setup
+--------------
   sudo pacman -S python-numpy python-evdev
   python -m venv --system-site-packages ~/.venvs/utbot
   ~/.venvs/utbot/bin/pip install mss
@@ -13,43 +13,43 @@ Einmalige Einrichtung
       | sudo tee /etc/udev/rules.d/99-uinput.rules
   echo uinput | sudo tee /etc/modules-load.d/uinput.conf
   sudo usermod -aG input $USER
-  → einmal ab- und wieder anmelden
+  → log out and back in once
 
 Start:   ~/.venvs/utbot/bin/python virtuoso_bot.py            (Audition)
-         ~/.venvs/utbot/bin/python virtuoso_bot.py klavier     (The Missing Piece: weißes Klavier)
+         ~/.venvs/utbot/bin/python virtuoso_bot.py klavier     (The Missing Piece: white piano)
 
-Funktionsweise (v4 – unabhängig vom Hintergrund)
------------------------------------------------
-Die Noten sind fast reinweiß und farblos.  Der Bot erkennt sie an ihrer
-absoluten Helligkeit – NICHT mehr per Vergleich mit einem Referenzbild –
-und nimmt nur Dinge als Note, die sich nach OBEN BEWEGEN.  Helles, aber
-stillstehendes Zeug im Hintergrund (Schriftzug, Hemd …) und Kamera-
-schnitte werden dadurch ignoriert.  Die Position der Notenspitze wird
-pixelgenau gemessen, die Taste millisekundengenau gedrückt.
+How it works (v4 – independent of the background)
+-------------------------------------------------
+The notes are almost pure white and colourless. The bot recognises them by
+their absolute brightness – NO LONGER by comparing against a reference image –
+and only accepts things as notes that MOVE UPWARDS. Bright but static
+background elements (lettering, a shirt …) and camera cuts are therefore
+ignored. The position of the note tip is measured to the pixel and the key is
+pressed with millisecond accuracy.
 
-v5.2 – "The Missing Piece" (weißes Klavier):
-Der Klavierdeckel ragt oben in die Spuren 3 und 4 und sieht aus wie eine Note / ein Halte-Balken.
-Darum gibt es die Szene KLAVIER: Sie misst weiter unten (Nah-Linie y=400, Fern-Linie y=540), wo in
-beiden Test-Screenshots keine notenhellen Pixel im Leerlauf liegen. Start mit dem Argument "klavier".
-(Der Versuch, den Deckel pixelweise zu "lernen", hat im Spiel nicht funktioniert und ist per
-SCENES[...]["static"] ausgeschaltet.)
+v5.2 – "The Missing Piece" (white piano):
+The piano lid reaches into lanes 3 and 4 at the top and looks like a note / a hold bar.
+That is why there is the KLAVIER scene: it measures further down (near line y=400, far line y=540),
+where both test screenshots show no note-bright pixels while idle. Start with the argument "klavier".
+(The attempt to "learn" the lid pixel by pixel did not work in the game and is disabled
+via SCENES[...]["static"].)
 
-v5.3: Halte-Enden nach unbemerktem Kameraschnitt: (1) zweiter Schnitt-Detektor (≥3 von 4 Spuren
-ändern ihre Messfenster gleichzeitig), (2) FAR-Ende wird bis 1 s lange als Zeuge akzeptiert und gewinnt,
-wenn NEAR >150 ms später kommt (im Log: Loslassen bis 0,5 s zu spät → MISS).
+v5.3: Hold ends after an unnoticed camera cut: (1) a second cut detector (≥3 of 4 lanes
+change their measurement windows at the same time), (2) the FAR end is accepted as a witness for up
+to 1 s and wins if NEAR arrives >150 ms later (in the log: release up to 0.5 s too late → MISS).
 
 Hotkeys (global)
 ----------------
-  F8   Bot an/aus (kann jederzeit eingeschaltet werden)
-  F5   Szene umschalten:  AUDITION (Standard)  ↔  ZIMMER (dunkle Übungsszene)
-  F6   Timing 5 ms FRÜHER      F7   Timing 5 ms SPÄTER
-  F3   rechte Spur 5 ms FRÜHER F4   rechte Spur 5 ms SPÄTER (Zusatz-Offset nur für →)
-  F9   Debug-Screenshot (debug.png) mit eingezeichneten Messfenstern
-       (läuft im Hintergrund; trotzdem lieber nicht mitten im Lied drücken)
-  Strg+C im Terminal: beenden
+  F8   bot on/off (can be switched on at any time)
+  F5   switch scene:  AUDITION (default)  ↔  ZIMMER (dark practice room)
+  F6   timing 5 ms EARLIER      F7   timing 5 ms LATER
+  F3   right lane 5 ms EARLIER  F4   right lane 5 ms LATER (extra offset for → only)
+  F9   debug screenshot (debug.png) with the measurement windows drawn in
+       (runs in the background; still better not to press it mid-song)
+  Ctrl+C in the terminal: quit
 
-Jeder Lauf schreibt virtuoso_log.csv (erkannte Noten, Tastendrücke,
-Kameraschnitte) – bei Problemen einfach mitschicken.
+Every run writes virtuoso_log.csv (detected notes, key presses,
+camera cuts) – useful for troubleshooting.
 """
 
 import os
@@ -62,113 +62,113 @@ from collections import deque
 
 import numpy as np
 
-# ─────────────────────────── KONFIGURATION ────────────────────────────
-MONITOR = 1          # mss-Monitornummer
-X_SHIFT = 0          # Verschiebung, falls die Kästchen in debug.png danebensitzen
+# ─────────────────────────── CONFIGURATION ────────────────────────────
+MONITOR = 1          # mss monitor number
+X_SHIFT = 0          # shift if the boxes in debug.png are misaligned
 Y_SHIFT = 0
 
-LANES_X = [595, 741, 887, 1033]   # Mitte der Ziel-Pfeile: links, unten, oben, rechts
-RECEPTOR_TOP = 69                 # Oberkante der Ziel-Pfeile (y)
-RECEPTOR_CENTER = 127             # Mitte der Ziel-Pfeile (y)
-NOTE_HEIGHT = 116                 # Höhe eines Pfeils in px
+LANES_X = [595, 741, 887, 1033]   # centre of the target arrows: left, down, up, right
+RECEPTOR_TOP = 69                 # top edge of the target arrows (y)
+RECEPTOR_CENTER = 127             # centre of the target arrows (y)
+NOTE_HEIGHT = 116                 # height of an arrow in px
 
-LINE_NEAR = 290      # Messlinie nahe am Ziel (unter der PERFECT/MISS-Schrift)
-LINE_FAR_MAX = 420   # zweite Messlinie weiter unten (für die Geschwindigkeit), je Szene s. u.
-BOX_HALF_W = 8       # Messfenster je Linie: 17 px breit …
-BOX_HALF_H = 32      # … 65 px hoch (groß genug, auch wenn das Spiel nur 60 FPS hat
-                     # und die Noten 30+ px pro Frame springen)
+LINE_NEAR = 290      # measurement line close to the target (below the PERFECT/MISS text)
+LINE_FAR_MAX = 420   # second measurement line further down (for the speed), per scene see below
+BOX_HALF_W = 8       # measurement window per line: 17 px wide …
+BOX_HALF_H = 32      # … 65 px high (large enough even though the game only runs at 60 FPS
+                     # and the notes jump 30+ px per frame)
 
-# Was als "Notenpixel" zählt – je Szene (F5 schaltet um).
-# Gemessen an 4 Audition-Screenshots:
-#   Noten:  ~205–250 hell (links durch die Vignette dunkler), Sättigung ≤ 15,
-#           nie blaustichig (Blau höchstens ein paar Punkte über Rot/Grün)
-#   Halte-Balken: deckendes Neutralgrau ~200 → zählt wie eine Note
-#   Schriftzug "AUDITIONS": ≤ 205, aber lila (Blau 8–20 über Rot/Grün) → fällt raus
-#   lila Streifen / Nebel: ≤ ~170 oder Sättigung ≥ 35 → fällt raus
+# What counts as a "note pixel" – per scene (F5 switches).
+# Measured on 4 Audition screenshots:
+#   notes:  ~205–250 bright (darker on the left due to the vignette), saturation ≤ 15,
+#           never bluish (blue at most a few points above red/green)
+#   hold bar: opaque neutral grey ~200 → counts like a note
+#   "AUDITIONS" lettering: ≤ 205, but purple (blue 8–20 above red/green) → excluded
+#   purple stripes / fog: ≤ ~170 or saturation ≥ 35 → excluded
 SCENES = {
-    # Linien >116 px auseinander → ein Pfeil verdeckt nie beide gleichzeitig
+    # lines >116 px apart → one arrow never covers both at the same time
     "AUDITION": {"min_bright": 180, "max_sat": 18, "max_blue": 8, "far": 420,
                  "bar_gray": (150, 200, 10)},
-    # Übungszimmer: ganze Szene abgedunkelt, Noten nur ~150–210
-    # (im Zimmer liegt ab y≈413 der helle Laptop hinter der rechten Spur)
+    # practice room: whole scene darkened, notes only ~150–210
+    # (in the room the bright laptop sits behind the right lane from y≈413)
     "ZIMMER": {"min_bright": 145, "max_sat": 30, "max_blue": 255, "far": 390,
                "bar_gray": None},
-    # "The Missing Piece": weißes Klavier (Deckel) ragt oben in die Spuren 3+4 (y ≈ 240–370).
-    # Dort misst der Bot gar nicht, sondern weiter unten (Leerlauf-Test an zwei debug.png:
-    # y 368–432 und 508–572 sind in allen vier Spuren frei von notenhellen Pixeln).
+    # "The Missing Piece": white piano (lid) reaches into lanes 3+4 at the top (y ≈ 240–370).
+    # The bot does not measure there at all but further down (idle test on two debug.png:
+    # y 368–432 and 508–572 are free of note-bright pixels in all four lanes).
     "KLAVIER": {"min_bright": 180, "max_sat": 18, "max_blue": 8, "far": 540, "near": 400,
                 "bar_gray": (150, 200, 10)},
 }
-ROW_FILLED = 0.5          # Zeile belegt, wenn ≥ 50 % ihrer Pixel Notenpixel sind
-MAX_ROW_GAP = 2           # so viele leere Zeilen innerhalb eines Pfeils werden ignoriert
+ROW_FILLED = 0.5          # a row is filled if ≥ 50 % of its pixels are note pixels
+MAX_ROW_GAP = 2           # this many empty rows inside an arrow are ignored
 
-# Halte-Balken (halbtransparent, oft nicht "weiß genug"): gilt als vorhanden,
-# solange die Mitte heller/farbloser ist als direkt bevor die Note kam.
+# Hold bar (semi-transparent, often not "white enough"): counts as present
+# as long as the centre is brighter/less coloured than right before the note arrived.
 BAR_DIFF = 22
 BAR_SAT_DROP = 25
 
-# Statischer Hintergrund (z. B. weißes Klavier / Deckel, das ins Spielfeld ragt):
-# Ein Pixel, das länger als STATIC_S unverändert "notenhell" ist, während auf der Spur gerade
-# keine Note läuft, gilt als Hintergrund. Es zählt dann nur noch als Note, wenn es um
-# STATIC_DELTA heller wird als sein gelernter Ruhewert. Nach Kameraschnitten wird neu gelernt.
+# Static background (e.g. white piano / lid reaching into the playfield):
+# A pixel that stays "note-bright" unchanged for longer than STATIC_S while no note is
+# running on the lane counts as background. It then only counts as a note if it gets
+# STATIC_DELTA brighter than its learned resting value. Relearned after camera cuts.
 STATIC_S = 0.6
-STATIC_STABLE = 8         # so wenig darf sich die Helligkeit zwischen zwei Frames ändern
+STATIC_STABLE = 8         # max. brightness change between two frames
 STATIC_DELTA = 14
-STATIC_BAR_DELTA = 4      # Halte-Balken vor statischem Hintergrund: mind. so viel Abweichung vom Ruhewert
+STATIC_BAR_DELTA = 4      # hold bar in front of static background: min. deviation from the resting value
 STATIC_OFF = -9999
 
-LANE_CUT_DIFF = 30          # zweiter Schnitt-Detektor: Messfenster-Pixel gelten ab dieser Änderung als verändert …
-LANE_CUT_FRACTION = 0.30    # … wenn im Mittel von NAH+FERN so viel Anteil einer Spur verändert ist …
-LANE_CUT_MIN_LANES = 3      # … und das in mindestens so vielen Spuren gleichzeitig passiert
-CUT_PIXEL_DIFF = 40       # Pixel gilt als "verändert" ab dieser Helligkeitsänderung …
-CUT_FRACTION = 0.5        # … und ab diesem Anteil veränderter Pixel ist es ein Kameraschnitt
+LANE_CUT_DIFF = 30          # second cut detector: window pixels count as changed from this difference …
+LANE_CUT_FRACTION = 0.30    # … if on average over NEAR+FAR this fraction of a lane has changed …
+LANE_CUT_MIN_LANES = 3      # … and this happens in at least this many lanes at the same time
+CUT_PIXEL_DIFF = 40       # a pixel counts as "changed" from this brightness difference …
+CUT_FRACTION = 0.5        # … and from this fraction of changed pixels it is a camera cut
 
-TIMING_OFFSET_MS = 0      # + = später, − = früher (live mit F6/F7) → gefundenen Wert hier eintragen
-LANE_OFFSET_MS = [0, 0, 0, 0]   # Zusatz-Offset je Spur (links, unten, oben, rechts), live: F3/F4 = rechts
-TAP_HOLD_S = 0.040        # normale Note: so lange wird die Taste gehalten
-RELEASE_GAP_S = 0.018     # min. Pause zwischen Loslassen und nächstem Drücken (gleiche Spur)
+TIMING_OFFSET_MS = 0      # + = later, − = earlier (live with F6/F7) → enter the value you found here
+LANE_OFFSET_MS = [0, 0, 0, 0]   # extra offset per lane (left, down, up, right), live: F3/F4 = right
+TAP_HOLD_S = 0.040        # normal note: key is held this long
+RELEASE_GAP_S = 0.018     # min. pause between release and next press (same lane)
 ABS_MIN_HOLD_S = 0.012
 MAX_HOLD_S = 8.0
 PAIR_WINDOW_S = 2.0
-SPEED_SAMPLES = 150         # Mittelwert über so viele letzte Messungen
-SPEED_TOLERANCE = 0.12    # Abweichung, ab der eine Note ihre eigene Geschwindigkeit bekommt
-SPEED_MAX_JUMP = 1.8      # größere Sprünge gelten als Messfehler
-SPEED_TRIM = 0.15          # getrimmter Mittelwert: so viel Anteil unten/oben verwerfen
-PRIOR_SAMPLES = 4         # Startwert zählt wie so viele Messungen und verblasst dann
-DEFAULT_SPP = 0.000727      # Startwert (s/px), bis die ersten Noten gemessen sind
-# Wertung (PERFECT/GREAT-Text unter den Pfeilen) mitlesen und ins Log schreiben
+SPEED_SAMPLES = 150         # average over this many recent measurements
+SPEED_TOLERANCE = 0.12    # deviation at which a note gets its own speed
+SPEED_MAX_JUMP = 1.8      # larger jumps count as measurement errors
+SPEED_TRIM = 0.15          # trimmed mean: discard this fraction at the bottom/top
+PRIOR_SAMPLES = 4         # the start value counts as this many measurements and then fades
+DEFAULT_SPP = 0.000727      # start value (s/px) until the first notes are measured
+# Read the judgement (PERFECT/GREAT text below the arrows) and write it to the log
 JUDGE_LOG = True
-JUDGE_TOP, JUDGE_H = 222, 36         # y-Bereich des Wertungstextes (Spielkoordinaten)
-JUDGE_HALF_W, JUDGE_DX = 62, 5      # halbe Breite / Versatz zur Spurmitte
-JUDGE_DELAYS_S = (0.09, 0.22)       # so lange nach dem Drücken wird gelesen
-REL_AGREE_S = 0.006       # FAR- und NEAR-Loslass-Schätzung gelten ab dieser Abweichung als uneinig
+JUDGE_TOP, JUDGE_H = 222, 36         # y range of the judgement text (game coordinates)
+JUDGE_HALF_W, JUDGE_DX = 62, 5      # half width / offset to the lane centre
+JUDGE_DELAYS_S = (0.09, 0.22)       # read this long after the press
+REL_AGREE_S = 0.006       # FAR and NEAR release estimates disagree from this difference
 HOLD_CAP_KLAVIER_S = 4.5
-HOLD_CAP_MARGIN_S = 0.40      # Notbremse: Halte-Note länger als Median der letzten Haltelängen + so viel → loslassen
+HOLD_CAP_MARGIN_S = 0.40      # emergency brake: hold longer than median of recent hold lengths + this → release
 HOLD_CAP_MIN_SAMPLES = 4
-FAR_TAIL_MAX_AGE_S = 1.0      # so alt darf das FAR-Ende beim NEAR-Ende sein (nach Schnitt kommt NEAR oft viel später)
-LATE_NEAR_S = 0.15            # liegt NEAR so viel später als FAR (und keine Haltelängen-Historie entscheidet) → FAR
-PAIR_AVG_MAX_DIFF_S = 0.012   # beide Schätzungen müssen so nah beieinander liegen, sonst nur NEAR
+FAR_TAIL_MAX_AGE_S = 1.0      # max. age of the FAR end when the NEAR end arrives (after a cut NEAR often comes much later)
+LATE_NEAR_S = 0.15            # if NEAR is this much later than FAR (and no hold-length history decides) → FAR
+PAIR_AVG_MAX_DIFF_S = 0.012   # both estimates must be this close, otherwise NEAR only
 # ───────────────────────────────────────────────────────────────────────
 
 
 class LineState:
     def __init__(self):
         self.on = False
-        self.d_prev = None        # Tiefe (belegte Zeilen von unten) im letzten Frame
+        self.d_prev = None        # depth (filled rows from the bottom) in the last frame
         self.t_prev = 0.0
-        self.snap = None          # Hintergrund der Fenstermitte kurz vor der Note
-        self.bg_mid = None        # zuletzt gesehener Hintergrund der Mitte (ohne Note)
-        self.hold = False         # Halte-Balken bestätigt
-        self.blind = False        # Schnitt während Halte-Note → bis Endpfeil halten
+        self.snap = None          # background of the window centre shortly before the note
+        self.bg_mid = None        # last seen background of the centre (without note)
+        self.hold = False         # hold bar confirmed
+        self.blind = False        # cut during a hold note → hold until the end arrow
         self.seen_end = False
-        self.last_white = False   # war im letzten Frame ein weißer Pfeil in der Mitte?
+        self.last_white = False   # was there a white arrow in the centre in the last frame?
 
     def release(self):
         self.on = self.hold = self.blind = self.seen_end = False
 
 
 class Detector:
-    """Reine Logik ohne OS-Abhängigkeit (dadurch testbar)."""
+    """Pure logic without OS dependencies (and therefore testable)."""
 
     def __init__(self, lanes_x, y0, x0, scene="AUDITION"):
         self.lanes_x = lanes_x
@@ -177,14 +177,14 @@ class Detector:
         self.lane_off_ms = list(LANE_OFFSET_MS)
         self.last_cut_t = None
         self.scene = scene
-        self.hold_hist = deque(maxlen=12)                 # zuletzt bestätigte Haltelängen (s)
-        self.prior_active = True                          # Startwert für Geschwindigkeit nutzen
-        self.spp_samples = deque(maxlen=SPEED_SAMPLES)    # Sekunden pro Pixel
+        self.hold_hist = deque(maxlen=12)                 # recently confirmed hold lengths (s)
+        self.prior_active = True                          # use the start value for the speed
+        self.spp_samples = deque(maxlen=SPEED_SAMPLES)    # seconds per pixel
         self.pending_speed = deque(maxlen=3)
         self.speed_changes = 0
-        self.log = []                                     # für virtuoso_log.csv
+        self.log = []                                     # for virtuoso_log.csv
         self.cuts = 0
-        self.static = {}                                  # (Linie, Spur) → gelernter statischer Hintergrund
+        self.static = {}                                  # (line, lane) → learned static background
         self.reset()
 
     def reset(self):
@@ -192,17 +192,17 @@ class Detector:
         self.st = {"near": [LineState() for _ in range(n)],
                    "far": [LineState() for _ in range(n)]}
         self.far_hits = [deque() for _ in range(n)]       # (t, tip_y)
-        self.far_tails = [deque(maxlen=4) for _ in range(n)]  # (t, tail_y) Ende des Balkens am FAR
-        self.queue = [deque() for _ in range(n)]          # [down_t, up_t|None, gedrückt?]
+        self.far_tails = [deque(maxlen=4) for _ in range(n)]  # (t, tail_y) end of the bar at FAR
+        self.queue = [deque() for _ in range(n)]          # [down_t, up_t|None, pressed?]
         self.prev_mn = None
         self.last_cut_t = None
         self.static = {}
 
     def sec_per_px(self):
-        """Scroll-Geschwindigkeit (s/px): getrimmter Mittelwert über viele Messungen.
-        Einzelmessungen streuen um ±5 % (Zeitstempel-Rauschen) und sind teils auf
-        wenige Werte "eingerastet" – ein Median springt dann zwischen diesen Werten.
-        Am Anfang hilft ein Startwert, der nach ein paar Noten verblasst."""
+        """Scroll speed (s/px): trimmed mean over many measurements.
+        Individual measurements scatter by ±5 % (timestamp noise) and partly "snap"
+        to a few values – a median then jumps between those values.
+        At the beginning a start value helps, which fades after a few notes."""
         n = len(self.spp_samples)
         if not n:
             return DEFAULT_SPP
@@ -233,8 +233,8 @@ class Detector:
         c = BOX_HALF_H
         mid = slice(c - 1, c + 2)
 
-        # belegte Zeilen von unten zählen; 1–2 leere Zeilen (Kantenglättung,
-        # schmale Pfeilspitze) werden überbrückt, echte Lücken nicht
+        # count filled rows from the bottom; 1–2 empty rows (anti-aliasing,
+        # narrow arrow tip) are bridged, real gaps are not
         d, gap = 0, 0
         for i, r in enumerate(rows[::-1]):
             if r:
@@ -244,32 +244,32 @@ class Detector:
                 if gap > MAX_ROW_GAP:
                     break
         if d and not rows[-1]:
-            d = 0          # unterste Zeile leer → nichts kommt von unten herein
+            d = 0          # bottom row empty → nothing is coming in from below
 
         result = []
         if cut:
-            # Nach einem Schnitt ist der alte Hintergrund wertlos
+            # after a cut the old background is worthless
             s.d_prev = None
             s.bg_mid = None
             if s.on:
                 if s.hold:
-                    # Halten bis der Endpfeil vorbei ist (war er gerade in der Mitte,
-                    # zählt er schon als gesehen)
+                    # hold until the end arrow has passed (if it was in the centre
+                    # just now, it already counts as seen)
                     s.blind = True
                     s.seen_end = s.last_white or bool(rows[mid].any())
                 else:
-                    s.snap = None                       # neu bestimmen
+                    s.snap = None                       # determine again
             s.last_white = bool(rows[mid].any())
             if not s.on and not s.last_white and d == 0:
-                s.bg_mid = (m[mid].copy(), sa[mid].copy())   # neuer Hintergrund
+                s.bg_mid = (m[mid].copy(), sa[mid].copy())   # new background
             return result
 
         if not s.on:
-            # Spitze erreicht die Linie UND bewegt sich (nicht statischer Hintergrund)
+            # tip reaches the line AND moves (not static background)
             if (d >= c and rows[mid].sum() >= 2
                     and s.d_prev is not None and d > s.d_prev):
                 s.on = True
-                s.snap = s.bg_mid      # None, falls seit einem Schnitt unbekannt
+                s.snap = s.bg_mid      # None if unknown since a cut
                 result.append(("tip", self._tip_y(s, d, len(rows), line_y, t)))
         else:
             white_mid = rows[mid].any()
@@ -278,13 +278,13 @@ class Detector:
             above = np.where(rows[:n - d])[0] if d < n else np.array([], int)
             if (not (s.hold or s.blind) and d >= c and len(above) and not rows[n - d - 1]
                     and s.d_prev is not None and s.d_prev < c and d > s.d_prev):
-                # Neue Note direkt hinter der vorigen (Lücke nur wenige px):
-                # vorige ist schon über der Linie, neue Spitze hat sie erreicht
+                # new note right behind the previous one (gap only a few px):
+                # the previous one is already above the line, the new tip has reached it
                 result.append(("tail", line_y - BOX_HALF_H + above.max()))
                 result.append(("tip", self._tip_y(s, d, n, line_y, t)))
                 s.hold = s.seen_end = False
             elif s.blind:
-                # nach Schnitt in Halte-Note: warten, bis der Endpfeil durch ist
+                # after a cut in a hold note: wait until the end arrow has passed
                 if white_mid:
                     s.seen_end = True
                 elif s.seen_end:
@@ -298,20 +298,20 @@ class Detector:
                     if cfg.get("static") and (which, lane) in self.static:
                         ref = self.static[(which, lane)]["ref"][mid]
                         known = ref != STATIC_OFF
-                        # Vor bekanntem statischem Hintergrund: Balken = Pixel weicht vom Ruhewert ab
+                        # in front of known static background: bar = pixel deviates from the resting value
                         g = np.where(known, np.abs(m[mid].astype(np.int16) - ref) >= STATIC_BAR_DELTA, g)
                     gray_bar = g.mean(axis=1).max() >= ROW_FILLED
                 if gray_bar:
-                    s.hold = True          # eindeutig der graue Halte-Balken
+                    s.hold = True          # clearly the grey hold bar
                 elif s.snap is None:
                     if far_holding:
-                        # Hintergrund unbekannt, aber es ist sichtbar ein Balken da
+                        # background unknown, but a bar is visibly there
                         s.hold = s.blind = True
                         s.seen_end = False
                     else:
-                        s.snap = (m[mid].copy(), sa[mid].copy())   # nächster Frame entscheidet
+                        s.snap = (m[mid].copy(), sa[mid].copy())   # the next frame decides
                 else:
-                    # kein weißer Pfeil mehr – Halte-Balken?
+                    # no white arrow any more – hold bar?
                     bm, bs = s.snap
                     cm, cs = m[mid].astype(np.int16), sa[mid].astype(np.int16)
                     bar = ((cm - bm > BAR_DIFF) & ((cs < 40) | (cs < bs - BAR_SAT_DROP)))
@@ -327,13 +327,13 @@ class Detector:
         if not s.on and not rows[mid].any() and d == 0:
             s.bg_mid = (m[mid].copy(), sa[mid].copy())
         if s.d_prev != d:
-            s.t_prev = t          # Zeitpunkt der letzten Änderung (≈ neuer Spiel-Frame)
+            s.t_prev = t          # time of the last change (≈ new game frame)
         s.d_prev = d
         s.last_white = bool(rows[mid].any())
         return result
 
     def _static_filter(self, key, m, base, active, t, cut):
-        """Blendet statisch helle Hintergrundpixel aus (siehe STATIC_*)."""
+        """Masks out statically bright background pixels (see STATIC_*)."""
         st = self.static.get(key)
         if st is None or st["ref"].shape != m.shape or cut:
             st = {"ref": np.full(m.shape, STATIC_OFF, np.int16), "cnt": np.zeros(m.shape),
@@ -362,7 +362,7 @@ class Detector:
     def _tip_y(self, s, d, n, line_y, t):
         tip_y = line_y + BOX_HALF_H - d + 1
         if d == n:
-            # Spitze schon über dem Fenster → aus letzter Messung hochrechnen
+            # tip already above the window → extrapolate from the last measurement
             spp = self.sec_per_px()
             if s.d_prev and spp:
                 prev_tip = line_y + BOX_HALF_H - s.d_prev + 1
@@ -394,7 +394,7 @@ class Detector:
             self.log.append((t, -1, "cut", "", ""))
             self.last_cut_t = t
         for lane in range(len(self.lanes_x)):
-            # ── FAR: Zeit + Position der Spitze (für die Geschwindigkeit) ──
+            # ── FAR: time + position of the tip (for the speed) ──
             for kind, y in self._line(mn, sat, blue, lane, "far", SCENES[self.scene]["far"], t, cut):
                 if kind == "tip":
                     self.far_hits[lane].append((t, y))
@@ -405,7 +405,7 @@ class Detector:
             while self.far_hits[lane] and t - self.far_hits[lane][0][0] > PAIR_WINDOW_S:
                 self.far_hits[lane].popleft()
 
-            # ── NEAR: drücken / loslassen ──
+            # ── NEAR: press / release ──
             f = self.st["far"][lane]
             evs = self._line(mn, sat, blue, lane, "near", SCENES[self.scene].get("near", LINE_NEAR), t, cut,
                              far_holding=f.on and (f.hold or f.blind))
@@ -414,9 +414,9 @@ class Detector:
                 self._handle(lane, kind, y, t, off)
 
     def _far_provisional(self, lane, t, y):
-        """Balkenende am FAR gesehen → Loslassen sofort vorläufig planen (statt auf NEAR zu warten;
-        NEAR kommt bei Schnitten / hellem Hintergrund manchmal erst Sekunden später).
-        NEAR verfeinert den Wert später, solange die Taste noch gedrückt ist."""
+        """End of the bar seen at FAR → schedule the release provisionally right away (instead of waiting
+        for NEAR; after cuts / with a bright background NEAR sometimes only arrives seconds later).
+        NEAR refines the value later, as long as the key is still pressed."""
         q = self.queue[lane]
         if not q:
             return
@@ -427,10 +427,10 @@ class Detector:
         down_t = n[0] - off
         spp = n[3] or self.sec_per_px()
         if not spp or t < down_t + 0.15:
-            return                          # gehört nicht zu dieser Halte-Note
+            return                          # does not belong to this hold note
         est_f = t + spp * ((y - NOTE_HEIGHT / 2) - RECEPTOR_CENTER)
         if est_f - down_t < 0.3:
-            return                          # kurze Note, kein Halten
+            return                          # short note, no hold
         n[1] = max(est_f + off, n[0] + TAP_HOLD_S)
         if len(n) == 4:
             n.append("vorlaeufig")
@@ -442,7 +442,7 @@ class Detector:
             spp, pair = self._speed_sample(lane, t, y)
             down_t = t + (spp * (y - RECEPTOR_TOP) if spp else 0)
             if spp and pair:
-                # zweite, unabhängige Schätzung von der FAR-Linie → Messrauschen halbieren
+                # second, independent estimate from the FAR line → halves the measurement noise
                 alt = pair[0] + spp * (pair[1] - RECEPTOR_TOP)
                 if abs(alt - down_t) < PAIR_AVG_MAX_DIFF_S:
                     down_t = (down_t + alt) / 2
@@ -460,9 +460,9 @@ class Detector:
                 q[-1][1] = max(up_t, q[-1][0] + TAP_HOLD_S)
 
     def _release_time(self, lane, down_t, t, y, spp):
-        """Wann soll die Taste losgelassen werden?  Aus zwei Messungen (Ende des
-        Balkens am NEAR- und am FAR-Fenster). Einig → Mittelwert (weniger Rauschen);
-        uneinig → die, die zu den bisherigen Haltelängen passt."""
+        """When should the key be released? From two measurements (end of the
+        bar at the NEAR and at the FAR window). Agreeing → mean (less noise);
+        disagreeing → the one that matches the previous hold lengths."""
         est_n = t + spp * ((y - NOTE_HEIGHT / 2) - RECEPTOR_CENTER)
         self.log.append((t, lane, "tail_near", y, est_n))
         far = None
@@ -475,7 +475,7 @@ class Detector:
             return est_n
         est_f = far[0] + spp * ((far[1] - NOTE_HEIGHT / 2) - RECEPTOR_CENTER)
         if est_n - down_t < 0.12 and est_f - down_t < 0.12:
-            return est_n                  # kurze Note, es zählt nur die Mindest-Haltezeit
+            return est_n                  # short note, only the minimum hold time matters
         if abs(est_n - est_f) <= REL_AGREE_S:
             chosen = (est_n + est_f) / 2
         else:
@@ -485,9 +485,9 @@ class Detector:
             if dn is not None and abs(dn - df) > 0.004:
                 chosen = est_n if dn < df else est_f
             elif self.last_cut_t is not None and far[0] < self.last_cut_t <= t:
-                chosen = est_f            # FAR kam vor dem Schnitt → sauberer
+                chosen = est_f            # FAR came before the cut → cleaner
             elif est_n - est_f > LATE_NEAR_S:
-                chosen = est_f            # NEAR kam deutlich später (nach unbemerktem Schnitt) → FAR gilt
+                chosen = est_f            # NEAR came much later (after an unnoticed cut) → FAR wins
             else:
                 chosen = est_n
             self.log.append((t, lane, "tail_uneinig", est_n - est_f, chosen))
@@ -496,13 +496,13 @@ class Detector:
         return chosen
 
     def _speed_sample(self, lane, t, y):
-        """Gibt (s/px, FAR-Messpunkt) zurück.
+        """Returns (s/px, FAR measurement point).
 
-        Die Scroll-Geschwindigkeit ist im Lied konstant; einzelne Messungen
-        schwanken nur durch Zeitstempel-Rauschen (±4 ms). Darum zählt immer der
-        Median der letzten Messungen. Weicht eine Note um mehr als 12 % ab,
-        wird das als Ausreißer ignoriert. Bestätigen zwei Noten in Folge das neue
-        Tempo, gilt ihre eigene Messung; nach drei wird die Geschwindigkeit ersetzt.
+        The scroll speed is constant within a song; individual measurements
+        only fluctuate due to timestamp noise (±4 ms). That is why the
+        average of the recent measurements always counts. If a note deviates by
+        more than 12 %, it is ignored as an outlier. If two notes in a row confirm
+        the new tempo, their own measurement is used; after three the speed is replaced.
         """
         spp = self.sec_per_px()
         hits = self.far_hits[lane]
@@ -517,7 +517,7 @@ class Detector:
         while hits and hits[0][0] <= tf:
             hits.popleft()
         if self.last_cut_t is not None and tf < self.last_cut_t <= t:
-            return spp, None              # Messung geht über einen Kameraschnitt → unzuverlässig
+            return spp, None              # measurement spans a camera cut → unreliable
         sample = (t - tf) / (yf - y)
 
         if not spp or len(self.spp_samples) < 3:
@@ -529,8 +529,8 @@ class Detector:
             self.spp_samples.append(sample)
             return self.sec_per_px(), (tf, yf)
         if not (1 / SPEED_MAX_JUMP <= ratio <= SPEED_MAX_JUMP):
-            return spp, None              # unplausibel (falsch gepaart) → ignorieren
-        # deutliche Abweichung: erst glauben, wenn mehrere Noten es bestätigen
+            return spp, None              # implausible (wrongly paired) → ignore
+        # clear deviation: only believe it once several notes confirm it
         self.pending_speed.append(sample)
         if (len(self.pending_speed) >= 3
                 and max(self.pending_speed) / min(self.pending_speed) < 1 + SPEED_TOLERANCE / 2):
@@ -542,12 +542,12 @@ class Detector:
             return self.sec_per_px(), None
         if (len(self.pending_speed) >= 2
                 and max(self.pending_speed) / min(self.pending_speed) < 1 + SPEED_TOLERANCE / 2):
-            return sample, None           # zwei Noten in Folge bestätigen das neue Tempo
-        return spp, None                  # einzelner Ausreißer (z. B. nach Schnitt) → Median
+            return sample, None           # two notes in a row confirm the new tempo
+        return spp, None                  # single outlier (e.g. after a cut) → average
 
     def hold_cap(self):
-        """Längste plausible Haltedauer. In der Klavier-Szene gibt es am Ende eine echte ~3,2-s-Note,
-        deshalb nur eine grobe Notbremse (4,5 s) statt Median-basiert; sonst MAX_HOLD_S."""
+        """Longest plausible hold duration. The piano scene has a real ~3.2 s note at the end,
+        so only a coarse emergency brake (4.5 s) instead of a median-based one; otherwise MAX_HOLD_S."""
         return min(MAX_HOLD_S, HOLD_CAP_KLAVIER_S) if self.scene == "KLAVIER" else MAX_HOLD_S
 
     def next_due(self):
@@ -585,7 +585,7 @@ class Detector:
         return out
 
 
-# ─────────────────────────── Linux-Teil ───────────────────────────────
+# ─────────────────────────── Linux part ───────────────────────────────
 def main():
     import mss
     import mss.tools
@@ -593,13 +593,13 @@ def main():
     from evdev import UInput, ecodes as e
 
     if os.environ.get("XDG_SESSION_TYPE") == "wayland":
-        print("⚠  Wayland-Session erkannt – falls debug.png schwarz ist, X11-Session nutzen.\n")
+        print("⚠  Wayland session detected – if debug.png is black, use an X11 session.\n")
 
     key_codes = [e.KEY_LEFT, e.KEY_DOWN, e.KEY_UP, e.KEY_RIGHT]
     try:
         ui = UInput({e.EV_KEY: key_codes}, name="virtuoso-bot")
     except (PermissionError, evdev.uinput.UInputError) as err:
-        sys.exit(f"Kein Zugriff auf /dev/uinput ({err}). Einrichtung oben im Skript durchführen.")
+        sys.exit(f"No access to /dev/uinput ({err}). Do the setup described at the top of the script.")
     time.sleep(1.0)
 
     keyboards = []
@@ -612,7 +612,7 @@ def main():
         if e.KEY_F8 in caps and e.KEY_A in caps and d.name != "virtuoso-bot":
             keyboards.append(d)
     if not keyboards:
-        sys.exit("Keine Tastatur lesbar – bist du in der Gruppe 'input' (neu angemeldet)?")
+        sys.exit("No readable keyboard – are you in the 'input' group (logged in again)?")
 
     def send(lane, down):
         ui.write(e.EV_KEY, key_codes[lane], 1 if down else 0)
@@ -636,7 +636,7 @@ def main():
         region = {"left": ox + min(LANES_X) - pad, "top": oy + top,
                   "width": max(LANES_X) - min(LANES_X) + 2 * pad,
                   "height": far0 - near0 + 2 * BOX_HALF_H + 9}
-        # F5 wechselt nur zwischen Szenen, die in denselben Ausschnitt passen
+        # F5 only switches between scenes that fit into the same capture region
         cycle = [n for n, c in SCENES.items() if (c.get("near", LINE_NEAR) == near0)] if start != "KLAVIER" else ["KLAVIER"]
         det = Detector(LANES_X, y0=top, x0=min(LANES_X) - pad, scene=start)
 
@@ -644,8 +644,8 @@ def main():
             return np.asarray(sct.grab(r))[:, :, 2::-1]   # BGRA → RGB
 
         def debug_png():
-            """Läuft komplett im Hintergrund-Thread, damit der Bot keine Frames verpasst
-            (Vollbild-Grab + PNG-Kodierung dauern sonst ~0,3–0,4 s)."""
+            """Runs entirely in a background thread so the bot does not miss any frames
+            (full-screen grab + PNG encoding would otherwise take ~0.3–0.4 s)."""
             scene = det.scene
             far_y = SCENES[scene]["far"]
             near_y = SCENES[scene].get("near", LINE_NEAR)
@@ -665,10 +665,10 @@ def main():
                             img[y0:y1 + 1, x0] = red
                             img[y0:y1 + 1, x1] = red
                     mss.tools.to_png(img.tobytes(), (2560, 1440), level=1, output="debug.png")
-                    hint = "  ⚠ Bild ist schwarz → X11-Session nutzen!" if img.max() < 10 else ""
-                    print(f"\n📸 debug.png gespeichert{hint}")
+                    hint = "  ⚠ image is black → use an X11 session!" if img.max() < 10 else ""
+                    print(f"\n📸 debug.png saved{hint}")
                 except Exception as exc:
-                    print(f"\n📸 debug.png fehlgeschlagen: {exc}")
+                    print(f"\n📸 debug.png failed: {exc}")
 
             threading.Thread(target=work, daemon=True).start()
 
@@ -679,11 +679,11 @@ def main():
         def flush_log():
             for (lt, ln, ev, y, spp) in det.log:
                 if ev == "urteil":
-                    ys = "%d/%d/%d" % tuple(round(c) for c in y)     # Farbe der hellsten Pixel (R/G/B)
-                    ss = str(spp)                                      # Anzahl heller Textpixel
+                    ys = "%d/%d/%d" % tuple(round(c) for c in y)     # colour of the brightest pixels (R/G/B)
+                    ss = str(spp)                                      # number of bright text pixels
                 elif ev.startswith("tail"):
-                    # y = Enden-Position (bei uneinig: Differenz NEAR−FAR in ms),
-                    # letzte Spalte = geplantes Loslassen in ms ab jetzt
+                    # y = end position (if disagreeing: difference NEAR−FAR in ms),
+                    # last column = planned release in ms from now
                     ys = (f"{y * 1000:.1f}" if ev == "tail_uneinig" else f"{y:.1f}") if y != "" else ""
                     ss = f"{(spp - lt) * 1000:.1f}" if spp not in ("", None) else ""
                 else:
@@ -694,11 +694,11 @@ def main():
 
         enabled = False
         presses = 0
-        judge_pending = []        # (Lesezeit, Spur)
+        judge_pending = []        # (read time, lane)
         frame_time, last_frame = 0.005, time.perf_counter()
         last_status = 0.0
-        print("Bereit.  F8 = Start/Stopp, F5 = Szene, F6/F7 = Timing, F9 = debug.png, Strg+C = Ende")
-        print(f"Szene: {det.scene}\n")
+        print("Ready.  F8 = start/stop, F5 = scene, F6/F7 = timing, F9 = debug.png, Ctrl+C = quit")
+        print(f"Scene: {det.scene}\n")
 
         try:
             while True:
@@ -715,11 +715,11 @@ def main():
                             enabled = not enabled
                             release_all()
                             det.reset()
-                            print("\n▶ Bot AN" if enabled else "\n■ Bot AUS")
+                            print("\n▶ Bot ON" if enabled else "\n■ Bot OFF")
                         elif ev.code == e.KEY_F5:
                             i = cycle.index(det.scene) if det.scene in cycle else -1
                             det.scene = cycle[(i + 1) % len(cycle)]
-                            print(f"\nSzene: {det.scene}")
+                            print(f"\nScene: {det.scene}")
                         elif ev.code == e.KEY_F6:
                             det.offset_ms -= 5
                         elif ev.code == e.KEY_F7:
@@ -755,7 +755,7 @@ def main():
                 if judge_pending:
                     now = time.perf_counter()
                     nxt = det.next_due()
-                    if nxt is None or nxt - now > 0.015:      # nur lesen, wenn nichts Zeitkritisches ansteht
+                    if nxt is None or nxt - now > 0.015:      # only read when nothing time-critical is due
                         for i, (rt, jl) in enumerate(judge_pending):
                             if rt <= now:
                                 judge_pending.pop(i)
@@ -778,11 +778,11 @@ def main():
                     spp = det.sec_per_px()
                     speed = f"{1 / spp:.0f} px/s" if spp else "–"
                     print(f"\r{det.scene:8s} | Offset {det.offset_ms:+4d} ms (→ {det.lane_off_ms[3]:+d}) | Speed {speed:>9} | "
-                          f"Frame {frame_time * 1000:4.1f} ms | Schnitte {det.cuts:3d} | Tempowechsel {det.speed_changes} | "
-                          f"Anschläge {presses:4d}   ", end="", flush=True)
+                          f"Frame {frame_time * 1000:4.1f} ms | Cuts {det.cuts:3d} | Tempo changes {det.speed_changes} | "
+                          f"Presses {presses:4d}   ", end="", flush=True)
                     last_status = t
         except KeyboardInterrupt:
-            print("\nBeendet.")
+            print("\nQuit.")
         finally:
             release_all()
             ui.close()

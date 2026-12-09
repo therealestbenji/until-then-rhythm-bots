@@ -1,55 +1,55 @@
 #!/usr/bin/env python3
 """
-Until Then – Achievement "Basta Driver, Sweet Lover" (Jeepney-Fahrt, 2. Durchgang)
-Version 3: Bot mit Taktuhr. Er liest Cathys Arm (roter Ärmel) vom Bildschirm, rechnet daraus
-den Spieltakt aus und drückt die Leertaste auf dem Takt.
+Until Then – achievement "Basta Driver, Sweet Lover" (jeepney ride, 2nd run)
+Version 3: bot with a beat clock. It reads Cathy's arm (red sleeve) from the screen, derives
+the game's beat from it and presses the space bar on the beat.
 
-Was dein Log (v2) gezeigt hat:
-  * Der Takt ist konstant ~1,0172 s (langsame UND schnelle Phase). Langsam = ein Armzyklus
-    über 2 Takte (2,034 s), schnell = ein Armzyklus pro Takt. Dazwischen ~11 s Pause ohne Arm.
-  * Das Bild springt in 16,7-ms-Schritten → einzelne Arm-Ereignisse streuen um ±6 ms.
-    v2 hat auf jedes einzelne Ereignis reagiert. v3 mittelt über viele Ereignisse
-    (Regression) und drückt auf der geglätteten Taktuhr, auch kurz VOR dem Ereignis möglich.
-  * Zappel-Ereignisse beim Phasenwechsel (u_on/u_off im 15-ms-Abstand) werden herausgefiltert.
-  * In der langsamen Phase hat v2 nur jeden 2. Takt gedrückt (nur beim Arm-Hochgehen-Ende).
-    v3 drückt standardmäßig JEDEN Takt (wie der Festtakt-Bot, bei dem laut Community Extra-Drücke
-    nichts kosten). Mit Modus "zyklus" drückt er nur einmal pro Armzyklus.
+What your log (v2) showed:
+  * The beat is a constant ~1.0172 s (slow AND fast phase). Slow = one arm cycle
+    over 2 beats (2.034 s), fast = one arm cycle per beat. In between ~11 s pause without the arm.
+  * The image jumps in 16.7 ms steps → individual arm events scatter by ±6 ms.
+    v2 reacted to every single event. v3 averages over many events
+    (regression) and presses on the smoothed beat clock, possibly even shortly BEFORE the event.
+  * Jitter events at the phase change (u_on/u_off 15 ms apart) are filtered out.
+  * In the slow phase v2 only pressed every 2nd beat (only at the end of the arm going up).
+    v3 presses EVERY beat by default (like the fixed-beat bot, where according to the community extra
+    presses cost nothing). With mode "zyklus" it presses only once per arm cycle.
 
-v6: Raster fest am Minispiel-Start (erstes d_on) verankert, Standard-Verzoegerung -20 ms. Grund (4 Logs, 270 Druecke):
-je frueher der Druck relativ zu diesem Raster, desto weniger Muenzen fallen (Rest -25..-15 ms: 3 von 67 Fallen;
--10..-5: 58 %; ab 0: ~80 %). Die Arm-Ereignisse vom Bildschirm wandern dagegen von Lauf zu Lauf um bis zu 20 ms.
-v5 (Standard = takt + final=u): Lauf mit nur-U-Druecken (zyklus) liess am Anfang jede Muenze fallen,
-war aber in der letzten langsamen Phase und ab ca. 82 s fehlerfrei. Der takt-Lauf (v3) war bis zur
-Endphase gut, dort halfen nur Druecke auf den Arm-runter-Takt (U). Deshalb: jeder Takt in Phase 1+2,
-nur U in der Endphase. Modus/final werden nicht mehr in der Config gespeichert (nur die Verzögerung).
+v6: grid anchored firmly at the minigame start (first d_on), default delay -20 ms. Reason (4 logs, 270 presses):
+the earlier the press relative to this grid, the fewer coins drop (remainder -25..-15 ms: 3 of 67 drops;
+-10..-5: 58 %; from 0: ~80 %). The arm events on screen, in contrast, drift by up to 20 ms from run to run.
+v5 (default = takt + final=u): a run with U presses only (zyklus) dropped every coin at the start,
+but was flawless in the last slow phase and from about 82 s on. The takt run (v3) was good until the
+final phase; there only presses on the arm-down beat (U) helped. Hence: every beat in phases 1+2,
+only U in the final phase. Mode/final are no longer stored in the config (only the delay).
 
-v4 (Modus "zyklus", nur noch zum Testen): Der Bot drückt NUR noch, wenn Cathy ½ Takt vorher den Arm hochgenommen hat
-(= Münze an Mark übergeben) – also genau einmal pro Pass im "Arm geht runter"-Moment, in allen drei
-Phasen, ohne Extra-Drücke. Grund (aus deinen 2 Logs): In der Endphase fiel die Münze sowohl mit
-Drücken in beiden Takten (v3) als auch mit nur dem Vorstreck-Takt (v3.1, dort fehlte der Hauptdruck).
-Die Drücke selbst lagen immer auf wenige ms genau auf dem Armwechsel – am Timing lag es nicht.
-Mit Modus "takt" (Aufruf: ... takt) drückt er wie v3 in jedem Takt.
+v4 (mode "zyklus", now only for testing): the bot ONLY presses if Cathy raised her arm ½ beat earlier
+(= coin handed to Mark) – i.e. exactly once per pass at the "arm goes down" moment, in all three
+phases, without extra presses. Reason (from your 2 logs): in the final phase the coin dropped both with
+presses on both beats (v3) and with only the reach-out beat (v3.1, where the main press was missing).
+The presses themselves were always within a few ms of the arm change – timing was not the issue.
+With mode "takt" (call: ... takt) it presses on every beat like v3.
 
-Endphase (v3.1, nur im Modus "takt" aktiv): Dein v3-Lauf war bis ~103 s fehlerfrei (langsam → schnell). In der letzten
-langsamen Phase (ab 103 s, nach der schnellen) fiel pro Armzyklus eine Münze. Der Bot erkennt diese
-Phase jetzt (schnelle Phase gesehen, danach geht der Arm nach "runter" in Ruhe statt wieder hoch) und
-drückt dort nur noch in EINEM der beiden Takte pro Zyklus:  final=d (Standard) oder final=u.
-Aufruf:  python3 jeepney_bot.py final=u
+Final phase (v3.1, only active in mode "takt"): your v3 run was flawless up to ~103 s (slow → fast). In the last
+slow phase (from 103 s, after the fast one) one coin dropped per arm cycle. The bot now detects this
+phase (fast phase seen, afterwards the arm goes to rest after "down" instead of up again) and
+presses only on ONE of the two beats per cycle there:  final=d (default) or final=u.
+Call:  python3 jeepney_bot.py final=u
 
-Einrichtung wie beim Virtuoso-Bot:  sudo pacman -S python-numpy python-evdev python-mss
-(X11-Session, Benutzer in Gruppe 'input', Zugriff auf /dev/uinput)
+Setup as for the Virtuoso bot:  sudo pacman -S python-numpy python-evdev python-mss
+(X11 session, user in group 'input', access to /dev/uinput)
 
-Ablauf:
-  1. Kapitel 2 / Jeepney-Fahrt laden, am Anfang des Minispiels pausieren.
-  2. python3 jeepney_bot.py        (optional: takt|zyklus  verzögerung_ms)
-  3. F8 (Bot an), Spiel fortsetzen. Der Bot braucht 2 Arm-Takte zum Einrasten, dann drückt er.
-  4. Fällt eine Münze → sofort F10 drücken (markiert den Zeitpunkt im Log).
-  5. Danach jeepney_arm_log.csv schicken.
+Procedure:
+  1. Load chapter 2 / jeepney ride, pause at the start of the minigame.
+  2. python3 jeepney_bot.py        (optional: takt|zyklus  delay_ms)
+  3. F8 (bot on), resume the game. The bot needs 2 arm beats to lock in, then it presses.
+  4. If a coin drops → press F10 immediately (marks the moment in the log).
+  5. Afterwards check jeepney_arm_log.csv.
 
-Tasten:  F8 an/aus · F3/F4 Verzögerung −/+ 5 ms (Shift: 1 ms) · F6 Modus takt/zyklus
-         F10 "Münze gefallen" markieren · F9 debug.png · Strg+C Ende
-Verzögerung: Zeit relativ zum geglätteten Takt (Takt = Moment, an dem der Arm-Wechsel im Spiel
-passiert). Negativ = früher, positiv = später.  Wird in jeepney_arm_config.json gespeichert.
+Keys:  F8 on/off · F3/F4 delay −/+ 5 ms (Shift: 1 ms) · F6 mode takt/zyklus
+       F10 mark "coin dropped" · F9 debug.png · Ctrl+C quit
+Delay: time relative to the smoothed beat (beat = moment the arm change happens in the
+game). Negative = earlier, positive = later.  Stored in jeepney_arm_config.json.
 """
 import json
 import os
@@ -60,31 +60,31 @@ import time
 
 import numpy as np
 
-# ─────────────────────────── KONFIGURATION ────────────────────────────
+# ─────────────────────────── CONFIGURATION ────────────────────────────
 MONITOR = 1
-GAME_X0, GAME_Y0 = 440, 0          # linke obere Ecke des Spielbilds auf dem Bildschirm
-U_BOX = (1480, 480, 1600, 640)     # Arm oben  (x0, y0, x1, y1 in Spielkoordinaten)
-D_BOX = (1520, 770, 1640, 860)     # Arm vorgestreckt
-U_HI, U_LO = 6000, 1500            # Schwellen: Anzahl roter Pixel an / aus
+GAME_X0, GAME_Y0 = 440, 0          # top-left corner of the game image on the screen
+U_BOX = (1480, 480, 1600, 640)     # arm up  (x0, y0, x1, y1 in game coordinates)
+D_BOX = (1520, 770, 1640, 860)     # arm reached forward
+U_HI, U_LO = 6000, 1500            # thresholds: number of red pixels on / off
 D_HI, D_LO = 3000, 800
-BEAT_S = 60.0 / 59.0               # 59 BPM = 1,016949 s. Dein Log: 1,0172 ± 0,0003 (beide Tempi);
-                                   # die Community nennt 1,016949 als funktionierenden Wert.
-PHASE_N = 12                       # so viele letzte Takt-Marker mitteln die Phase (nur wenn ANKER_T0 = False)
-ANKER_T0 = True                    # Takt-Raster fest am Minispiel-Start (erstes d_on) verankern statt den Bildschirm-Ereignissen zu folgen
-D_ON_BIAS_S = 0.0073               # d_on-Marker kommen im Mittel 7 ms später als die u_off-Takte (aus dem Log)
-GATE_UON_S = 0.15                  # Zeitfenster für das u_on-Gate im Modus "zyklus"
-GATE_S = 0.045                     # Ereignis muss so nah an der Taktuhr liegen
-MIN_PHASE_S = 0.30                 # Arm muss mind. so lange in einer Haltung gewesen sein (Zappel-Filter)
-STALE_BEATS = 1.6                  # keine Ereignisse mehr → nicht mehr drücken
+BEAT_S = 60.0 / 59.0               # 59 BPM = 1.016949 s. Your log: 1.0172 ± 0.0003 (both tempos);
+                                   # the community gives 1.016949 as a working value.
+PHASE_N = 12                       # average the phase over this many recent beat markers (only if ANKER_T0 = False)
+ANKER_T0 = True                    # anchor the beat grid firmly at the minigame start (first d_on) instead of following the screen events
+D_ON_BIAS_S = 0.0073               # d_on markers arrive on average 7 ms later than the u_off beats (from the log)
+GATE_UON_S = 0.15                  # time window for the u_on gate in mode "zyklus"
+GATE_S = 0.045                     # an event must be this close to the beat clock
+MIN_PHASE_S = 0.30                 # the arm must have been in one pose for at least this long (jitter filter)
+STALE_BEATS = 1.6                  # no more events → stop pressing
 HOLD_S = 0.030
 MAX_DAUER_S = 240.0
 KEY_NAME = "KEY_SPACE"
-DEFAULT_MODE = "takt"              # "takt" = jeden Takt (langsame + schnelle Phase), "zyklus" = nur nach Cathys Arm-hoch
-DEFAULT_DELAY_MS = -20.0           # negativ = früher drücken, bezogen auf das Start-Raster
-DEFAULT_FINAL = "u"                # Verhalten in der LETZTEN langsamen Phase (nach der schnellen Phase):
-                                   # "d" = nur im Vorstreck-Takt (Arm kommt aus der Ruhe nach vorne) drücken
-                                   # "u" = nur im Arm-runter-Takt · "takt" = jeder Takt (wie v3, dort fielen Münzen)
-                                   # "ab" = Test: abwechselnd u / d pro Zyklus
+DEFAULT_MODE = "takt"              # "takt" = every beat (slow + fast phase), "zyklus" = only after Cathy's arm-up
+DEFAULT_DELAY_MS = -20.0           # negative = press earlier, relative to the start grid
+DEFAULT_FINAL = "u"                # behaviour in the LAST slow phase (after the fast phase):
+                                   # "d" = press only on the reach-out beat (arm comes forward from rest)
+                                   # "u" = only on the arm-down beat · "takt" = every beat (like v3, coins dropped there)
+                                   # "ab" = test: alternate u / d per cycle
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CFG = os.path.join(HERE, "jeepney_arm_config.json")
@@ -99,7 +99,7 @@ def red_mask(img):
 
 
 class ArmTracker:
-    """Arm oben (U) / vorgestreckt (D) mit Hysterese. update() → (Ereignisse, rot_U, rot_D)."""
+    """Arm up (U) / reached forward (D) with hysteresis. update() → (events, red_U, red_D)."""
 
     def __init__(self):
         self.u = False
@@ -126,7 +126,7 @@ class ArmTracker:
 
 
 class BeatClock:
-    """Taktuhr: t(k) = phi + k*T, geschätzt per Regression aus den Arm-Ereignissen."""
+    """Beat clock: t(k) = phi + k*T, estimated by regression from the arm events."""
 
     def __init__(self):
         self.reset()
@@ -135,13 +135,13 @@ class BeatClock:
         self.phi = None
         self.T = BEAT_S
         self.pts = []          # (k, t)
-        self.rej = []          # abgelehnte Zeiten (für Neu-Einrasten)
+        self.rej = []          # rejected times (for re-locking)
         self.last_marker_t = -1e9
         self.anchor = None
 
     @property
     def locked(self):
-        """Eingerastet = mind. 2 Punkte und davon mind. ein u_off (genauer als d_on)."""
+        """Locked = at least 2 points, at least one of them a u_off (more accurate than d_on)."""
         return (self.phi is not None and len(self.pts) >= 2
                 and any(p[2] == "u_off" for p in self.pts))
 
@@ -152,26 +152,27 @@ class BeatClock:
         return int(round((t - self.phi) / self.T))
 
     def _refit(self):
-        """Takt T ist fest (59 BPM); nur die Phase wird robust (getrimmter Mittelwert) geschätzt."""
+        """Beat T is fixed (59 BPM); only the phase is estimated robustly (trimmed mean)."""
         if ANKER_T0 and self.anchor is not None:
-            self.phi = self.anchor          # Raster bleibt fest am Start
+            self.phi = self.anchor          # grid stays fixed at the start
             return
         pts = self.pts[-PHASE_N:]
         uo = [p for p in pts if p[2] == "u_off"]
-        if len(uo) >= 1:                      # u_off sind genauer → nur diese
+        if len(uo) >= 1:                      # u_off are more accurate → use only those
             pts = uo
         res = np.sort(np.array([p[1] - p[0] * self.T for p in pts]))
         if len(res) >= 5:
-            res = res[1:-1]                   # größten und kleinsten Ausreißer weglassen
+            res = res[1:-1]                   # drop the largest and smallest outlier
         self.phi = float(np.mean(res))
 
     def add(self, t_raw, kind):
-        """Neuer Takt-Marker. Gibt 'neu' | 'ok' | 'abgelehnt' | 'neu_eingerastet' zurück."""
+        """New beat marker. Returns 'neu' | 'ok' | 'abgelehnt' | 'neu_eingerastet'
+        (new | ok | rejected | re-locked)."""
         t = t_raw - (D_ON_BIAS_S if kind == "d_on" else 0.0)
         if self.phi is None:
             self.phi, self.pts, self.last_marker_t = t, [(0, t, kind)], t_raw
             if ANKER_T0 and kind == "d_on":
-                self.anchor = self.phi = t_raw      # unverschobenes erstes d_on = Start-Raster
+                self.anchor = self.phi = t_raw      # unshifted first d_on = start grid
             return "neu"
         k = self.k_of(t)
         err = t - self.time_of(k)
@@ -181,7 +182,7 @@ class BeatClock:
             self.last_marker_t = t_raw
             self._refit()
             return "ok"
-        # abgelehnt – passt der Marker zu früheren abgelehnten? Dann Phase neu setzen.
+        # rejected – does the marker match earlier rejected ones? Then reset the phase.
         for (r, rk) in self.rej:
             d = t - r
             if 0.3 < d < 4 * self.T and abs(d - round(d / self.T) * self.T) < 0.04:
@@ -197,23 +198,23 @@ class BeatClock:
 
 
 class Controller:
-    """Reine Logik (ohne Hardware): Ereignisse rein, Druck-Zeitpunkte raus. Testbar."""
+    """Pure logic (no hardware): events in, press times out. Testable."""
 
     def __init__(self, mode, delay_ms, final_mode="takt"):
         self.mode = mode
         self.delay_ms = delay_ms
         self.final_mode = final_mode
-        self.fast_seen = False      # schnelle Phase (1 Armzyklus pro Takt) wurde gesehen
-        self.final_slow = False     # letzte langsame Phase hat begonnen
-        self.final_k0 = 0           # Takt-Index des u_off kurz vor Beginn der letzten langsamen Phase
+        self.fast_seen = False      # fast phase (1 arm cycle per beat) was seen
+        self.final_slow = False     # last slow phase has started
+        self.final_k0 = 0           # beat index of the u_off shortly before the last slow phase began
         self.u_up = False
-        self.u_on_times = []        # rohe u_on-Zeitpunkte (für das "zyklus"-Gate)
+        self.u_on_times = []        # raw u_on times (for the "zyklus" gate)
         self.clock = BeatClock()
         self.next_k = None
         self.u_on_t = -1e9
         self.d_off_t = -1e9
         self.u_off_raw_t = -1e9
-        self.uoff_ks = []          # Taktindizes der u_off-Marker
+        self.uoff_ks = []          # beat indices of the u_off markers
         self.n_press = 0
 
     def cycle_len(self):
@@ -226,7 +227,7 @@ class Controller:
         return 1
 
     def on_event(self, t, name):
-        """Gibt (marker_art, status) oder None zurück."""
+        """Returns (marker_kind, status) or None."""
         kind = None
         if name == "u_on":
             self.u_on_t = t
@@ -234,7 +235,7 @@ class Controller:
             self.u_on_times = (self.u_on_times + [t])[-12:]
         elif name == "d_off":
             self.d_off_t = t
-            # Arm geht nach u_off in Ruhe (statt direkt wieder hoch) → langsamer Zyklus beginnt
+            # arm goes to rest after u_off (instead of straight up again) → slow cycle begins
             if (self.fast_seen and not self.final_slow and not self.u_up
                     and t - self.u_off_raw_t < 0.6 and self.uoff_ks):
                 self.final_slow = True
@@ -245,7 +246,7 @@ class Controller:
             if t - self.u_on_t >= MIN_PHASE_S:
                 kind = "u_off"
         elif name == "d_on":
-            # nur wenn der Arm aus der Ruhe kommt (nicht gleichzeitig mit u_off)
+            # only if the arm comes from rest (not at the same time as u_off)
             if t - self.u_off_raw_t > 0.1 and t - self.d_off_t >= MIN_PHASE_S:
                 kind = "d_on"
         if kind is None:
@@ -271,7 +272,7 @@ class Controller:
         return (kind, st)
 
     def variant_of(self, k):
-        """In der letzten langsamen Phase: 'U' (Arm-runter-Takt) oder 'D' (Vorstreck-Takt) – oder None = nicht drücken."""
+        """In the last slow phase: 'U' (arm-down beat) or 'D' (reach-out beat) – or None = don't press."""
         beat = "U" if (k - self.final_k0) % 2 == 0 else "D"
         fm = self.final_mode
         if fm == "takt":
@@ -280,26 +281,26 @@ class Controller:
             return beat if beat == "U" else None
         if fm == "d":
             return beat if beat == "D" else None
-        cyc = (k - self.final_k0 - 1) // 2          # ab: Zyklus 0 = U, 1 = D, 2 = U ...
+        cyc = (k - self.final_k0 - 1) // 2          # ab: cycle 0 = U, 1 = D, 2 = U ...
         want = "U" if cyc % 2 == 0 else "D"
         return beat if beat == want else None
 
     def due(self, now):
-        """Gibt (k, geplante_zeit) zurück, wenn jetzt gedrückt werden soll, sonst None."""
+        """Returns (k, planned_time) if a press is due now, otherwise None."""
         c = self.clock
         if not c.locked or now - c.last_marker_t > STALE_BEATS * c.T:
             self.next_k = None
             return None
         d = self.delay_ms / 1000.0
         if self.next_k is None:
-            # frühester Takt, dessen Drück-Zeit nicht schon länger als 40 ms vorbei ist
+            # earliest beat whose press time is not more than 40 ms in the past
             k = c.k_of(now - d) - 1
             while c.time_of(k) + d < now - 0.04:
                 k += 1
             self.next_k = k
         while True:
             tp = c.time_of(self.next_k) + d
-            if now - tp > 0.06:                # verpasst → überspringen
+            if now - tp > 0.06:                # missed → skip
                 self.next_k += 1
                 continue
             break
@@ -308,7 +309,7 @@ class Controller:
         k = self.next_k
         self.next_k += 1
         if self.mode == "zyklus":
-            # Nur drücken, wenn Cathy ~½ Takt vorher den Arm hochgenommen hat (= Münze an Mark übergeben).
+            # only press if Cathy raised her arm ~½ beat earlier (= coin handed to Mark)
             b = c.time_of(k)
             lo, hi = b - 0.5 * c.T - GATE_UON_S, b - 0.5 * c.T + GATE_UON_S
             if not any(lo <= u <= hi for u in self.u_on_times):
@@ -324,7 +325,7 @@ def load_cfg():
     d = {"mode": DEFAULT_MODE, "delay_ms": DEFAULT_DELAY_MS, "final": DEFAULT_FINAL}
     try:
         with open(CFG) as f:
-            d["delay_ms"] = float(json.load(f).get("delay_ms", DEFAULT_DELAY_MS))   # nur die Verzögerung bleibt gespeichert
+            d["delay_ms"] = float(json.load(f).get("delay_ms", DEFAULT_DELAY_MS))   # only the delay is persisted
     except (OSError, ValueError, AttributeError):
         pass
     return d
@@ -343,19 +344,19 @@ def main():
         elif a.startswith("final="):
             cfg["final"] = a.split("=", 1)[1]
             if cfg["final"] not in ("ab", "u", "d", "takt"):
-                sys.exit("final= muss ab, u, d oder takt sein.")
+                sys.exit("final= must be ab, u, d or takt.")
         else:
             try:
                 cfg["delay_ms"] = float(a)
             except ValueError:
-                sys.exit("Aufruf: python3 ... [takt|zyklus] [final=ab|u|d|takt] [verzögerung_ms]")
+                sys.exit("Usage: python3 ... [takt|zyklus] [final=ab|u|d|takt] [delay_ms]")
     key = getattr(e, KEY_NAME)
     if os.environ.get("XDG_SESSION_TYPE") == "wayland":
-        print("⚠  Wayland-Session erkannt – falls das Bild schwarz ist, X11-Session nutzen.\n")
+        print("⚠  Wayland session detected – if the image is black, use an X11 session.\n")
     try:
         ui = UInput({e.EV_KEY: [key]}, name="jeepney-arm-bot")
     except (PermissionError, evdev.uinput.UInputError) as err:
-        sys.exit(f"Kein Zugriff auf /dev/uinput ({err}). Einrichtung wie beim Virtuoso-Bot.")
+        sys.exit(f"No access to /dev/uinput ({err}). Setup as for the Virtuoso bot.")
     time.sleep(1.0)
     keyboards = []
     for path in evdev.list_devices():
@@ -367,7 +368,7 @@ def main():
         if e.KEY_F8 in caps and e.KEY_A in caps and not d.name.endswith("-bot"):
             keyboards.append(d)
     if not keyboards:
-        sys.exit("Keine Tastatur lesbar – bist du in der Gruppe 'input' (neu angemeldet)?")
+        sys.exit("No readable keyboard – are you in the 'input' group (logged in again)?")
     fds = {d.fd: d for d in keyboards}
 
     logf = open(LOG, "w", buffering=1)
@@ -382,10 +383,10 @@ def main():
 
     def status(extra=""):
         c = ctl.clock
-        lock = f"Takt {c.T:.4f} s" if c.locked else "suche Takt"
-        ph = "Endphase" if ctl.final_slow else ("schnell gesehen" if ctl.fast_seen else "")
-        print(f"\r[{'AN ' if enabled else 'aus'}] {ctl.mode}/final={ctl.final_mode} {ph}  Verzögerung {ctl.delay_ms:+.0f} ms  "
-              f"{lock}  Drücke {ctl.n_press}  {extra}      ", end="", flush=True)
+        lock = f"beat {c.T:.4f} s" if c.locked else "searching beat"
+        ph = "final phase" if ctl.final_slow else ("fast seen" if ctl.fast_seen else "")
+        print(f"\r[{'ON ' if enabled else 'off'}] {ctl.mode}/final={ctl.final_mode} {ph}  delay {ctl.delay_ms:+.0f} ms  "
+              f"{lock}  presses {ctl.n_press}  {extra}      ", end="", flush=True)
 
     def debug_png():
         def work():
@@ -399,12 +400,12 @@ def main():
                     img[y0, x0:x1] = (255, 0, 0); img[y1, x0:x1] = (255, 0, 0)
                     img[y0:y1, x0] = (255, 0, 0); img[y0:y1, x1] = (255, 0, 0)
                 mss.tools.to_png(img.tobytes(), (2560, 1440), level=1, output=os.path.join(HERE, "debug.png"))
-                print("\n📸 debug.png gespeichert" + ("  ⚠ schwarz → X11 nutzen!" if img.max() < 10 else ""))
+                print("\n📸 debug.png saved" + ("  ⚠ black → use X11!" if img.max() < 10 else ""))
             except Exception as exc:
-                print(f"\n📸 debug.png fehlgeschlagen: {exc}")
+                print(f"\n📸 debug.png failed: {exc}")
         threading.Thread(target=work, daemon=True).start()
 
-    print("Bereit.  F8 = an/aus, F3/F4 = Verzögerung, F6 = Modus, F10 = Münze gefallen, F9 = debug.png")
+    print("Ready.  F8 = on/off, F3/F4 = delay, F6 = mode, F10 = coin dropped, F9 = debug.png")
     status()
     with mss.mss() as sct:
         mon = sct.monitors[MONITOR]
@@ -428,7 +429,7 @@ def main():
                             started = now
                             ctl.clock.reset(); ctl.next_k = None; ctl.uoff_ks.clear()
                             ctl.fast_seen = False; ctl.final_slow = False
-                            print("\nBot AN – Spiel fortsetzen." if enabled else "\nBot AUS.")
+                            print("\nBot ON – resume the game." if enabled else "\nBot OFF.")
                         elif ev.code == e.KEY_F3:
                             ctl.delay_ms -= 1 if shift_down else 5
                         elif ev.code == e.KEY_F4:
@@ -437,7 +438,7 @@ def main():
                             ctl.mode = "zyklus" if ctl.mode == "takt" else "takt"
                         elif ev.code == e.KEY_F10:
                             logf.write(f"{now - t_log0:.4f};MUENZE_GEFALLEN;;;\n")
-                            print("\n✗ Münze gefallen – markiert.")
+                            print("\n✗ Coin dropped – marked.")
                         elif ev.code == e.KEY_F9:
                             debug_png()
                         status()
@@ -470,7 +471,7 @@ def main():
                         status()
                     if now - started > MAX_DAUER_S:
                         enabled = False
-                        print("\nMax-Dauer erreicht – aus.")
+                        print("\nMax duration reached – off.")
                         status()
         except KeyboardInterrupt:
             pass
@@ -484,7 +485,7 @@ def main():
             except OSError:
                 pass
             ui.close()
-            print("\nEnde. Log: jeepney_arm_log.csv")
+            print("\nDone. Log: jeepney_arm_log.csv")
 
 
 if __name__ == "__main__":

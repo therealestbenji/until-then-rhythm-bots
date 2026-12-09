@@ -9,7 +9,7 @@ Two computer-vision bots that play the rhythm minigames in the game **Until Then
 | [`virtuoso_bot.py`](virtuoso_bot.py) | Piano minigame: "Audition Day" and "The Missing Piece" (4-lane arrow notes, hold notes) | 100 % PERFECT |
 | [`jeepney_bot.py`](jeepney_bot.py) | Jeepney ride, coin passing on the beat | *Basta Driver, Sweet Lover* (no dropped coins) |
 
-> Linux / X11 only. Code comments and console output are in German.
+> Linux / X11 only. Some identifiers, CLI arguments (`klavier`, `takt`, `zyklus`) and CSV log columns keep their original German names.
 
 ---
 
